@@ -1,0 +1,117 @@
+import { describe, expect, it } from "vitest";
+import {
+  calculateNetBalances,
+  formatSatangToBaht,
+  simplifyDebts,
+  splitEqual,
+  splitExact,
+} from "./settlement";
+
+describe("splitEqual", () => {
+  it("splits evenly when divisible", () => {
+    expect(splitEqual(30000, ["A", "B", "C"])).toEqual([
+      { userId: "A", owedSatang: 10000 },
+      { userId: "B", owedSatang: 10000 },
+      { userId: "C", owedSatang: 10000 },
+    ]);
+  });
+
+  it("distributes remainder satang so the sum always equals totalSatang", () => {
+    const result = splitEqual(10000, ["A", "B", "C"]);
+    expect(result).toEqual([
+      { userId: "A", owedSatang: 3334 },
+      { userId: "B", owedSatang: 3333 },
+      { userId: "C", owedSatang: 3333 },
+    ]);
+    const sum = result.reduce((acc, s) => acc + s.owedSatang, 0);
+    expect(sum).toBe(10000);
+  });
+
+  it("rejects non-positive totals or duplicate users", () => {
+    expect(() => splitEqual(0, ["A"])).toThrow();
+    expect(() => splitEqual(1000, ["A", "A"])).toThrow();
+  });
+});
+
+describe("splitExact", () => {
+  it("accepts exact splits whose sum matches totalSatang", () => {
+    const result = splitExact(50000, [
+      { userId: "A", owedSatang: 30000 },
+      { userId: "B", owedSatang: 20000 },
+    ]);
+    expect(result).toHaveLength(2);
+  });
+
+  it("rejects mismatched sums or negative shares", () => {
+    expect(() =>
+      splitExact(50000, [
+        { userId: "A", owedSatang: 30000 },
+        { userId: "B", owedSatang: 10000 },
+      ])
+    ).toThrow();
+
+    expect(() =>
+      splitExact(50000, [
+        { userId: "A", owedSatang: 60000 },
+        { userId: "B", owedSatang: -10000 },
+      ])
+    ).toThrow();
+  });
+});
+
+describe("calculateNetBalances & simplifyDebts", () => {
+  it("cancels circular debt (A -> B -> C -> A) down to zero transfers", () => {
+    const expenses = [
+      { paidById: "A", amountSatang: 10000, splits: [{ userId: "B", owedSatang: 10000 }] },
+      { paidById: "B", amountSatang: 10000, splits: [{ userId: "C", owedSatang: 10000 }] },
+      { paidById: "C", amountSatang: 10000, splits: [{ userId: "A", owedSatang: 10000 }] },
+    ];
+
+    const balances = calculateNetBalances(expenses);
+    expect(balances).toEqual({ A: 0, B: 0, C: 0 });
+    expect(simplifyDebts(balances)).toEqual([]);
+  });
+
+  it("reduces multi-expense group debt and accounts for partial settlements", () => {
+    const expenses = [
+      // Alice paid 900 THB for A, B, C equally (300 each)
+      {
+        paidById: "A",
+        amountSatang: 90000,
+        splits: splitEqual(90000, ["A", "B", "C"]),
+      },
+      // Bob paid 300 THB for B and C equally (150 each)
+      {
+        paidById: "B",
+        amountSatang: 30000,
+        splits: splitEqual(30000, ["B", "C"]),
+      },
+    ];
+
+    // Before settlement: A: +60000, B: -15000, C: -45000
+    const before = calculateNetBalances(expenses);
+    expect(before).toEqual({ A: 60000, B: -15000, C: -45000 });
+    expect(simplifyDebts(before)).toEqual([
+      { fromUserId: "C", toUserId: "A", amountSatang: 45000 },
+      { fromUserId: "B", toUserId: "A", amountSatang: 15000 },
+    ]);
+
+    // Charlie settles 200 THB to Alice
+    const after = calculateNetBalances(expenses, [
+      { fromUserId: "C", toUserId: "A", amountSatang: 20000 },
+    ]);
+    expect(after).toEqual({ A: 40000, B: -15000, C: -25000 });
+    expect(simplifyDebts(after)).toEqual([
+      { fromUserId: "C", toUserId: "A", amountSatang: 25000 },
+      { fromUserId: "B", toUserId: "A", amountSatang: 15000 },
+    ]);
+  });
+});
+
+describe("formatSatangToBaht", () => {
+  it("formats positive, zero, and negative satang values", () => {
+    expect(formatSatangToBaht(125050)).toBe("1,250.50");
+    expect(formatSatangToBaht(5)).toBe("0.05");
+    expect(formatSatangToBaht(-3334)).toBe("-33.34");
+  });
+});
