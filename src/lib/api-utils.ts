@@ -1,0 +1,98 @@
+import crypto from "node:crypto";
+import { NextResponse } from "next/server";
+import type { ZodType } from "zod";
+import { getSessionUser, type SessionUser } from "./auth";
+import { prisma } from "./prisma";
+import { uuidSchema } from "./validation";
+
+const INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+/** Creates a consistent JSON error response. */
+export function jsonError(message: string, status: number): NextResponse {
+  return NextResponse.json({ error: message }, { status });
+}
+
+/** Parses JSON request body and validates it against a Zod schema. */
+export async function parseJsonBody<T>(
+  request: Request,
+  schema: ZodType<T>
+): Promise<{ data: T; errorResponse?: never } | { data?: never; errorResponse: NextResponse }> {
+  let raw: unknown;
+  try {
+    raw = await request.json();
+  } catch {
+    return { errorResponse: jsonError("Invalid JSON request body", 400) };
+  }
+
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) {
+    const firstIssue = parsed.error.issues[0];
+    return {
+      errorResponse: NextResponse.json(
+        {
+          error: firstIssue?.message ?? "Validation failed",
+          details: parsed.error.flatten().fieldErrors,
+        },
+        { status: 400 }
+      ),
+    };
+  }
+
+  return { data: parsed.data };
+}
+
+/** Requires an authenticated session user, returning 401 otherwise. */
+export async function requireAuth(
+  request?: Request
+): Promise<
+  { user: SessionUser; errorResponse?: never } | { user?: never; errorResponse: NextResponse }
+> {
+  const user = await getSessionUser(request);
+  if (!user) {
+    return { errorResponse: jsonError("Unauthorized", 401) };
+  }
+  return { user };
+}
+
+/**
+ * Validates groupId format and verifies the current user belongs to the group.
+ * Returns 400 for malformed UUID, 404 if the group does not exist, or 403 if not a member.
+ */
+export async function requireGroupMember(groupId: string, userId: string) {
+  const idCheck = uuidSchema.safeParse(groupId);
+  if (!idCheck.success) {
+    return { errorResponse: jsonError("Invalid group ID", 400) };
+  }
+
+  const group = await prisma.group.findUnique({
+    where: { id: groupId },
+    select: { id: true, name: true, inviteCode: true, createdBy: true, createdAt: true },
+  });
+
+  if (!group) {
+    return { errorResponse: jsonError("Group not found", 404) };
+  }
+
+  const membership = await prisma.groupMember.findUnique({
+    where: {
+      groupId_userId: { groupId, userId },
+    },
+    select: { role: true, joinedAt: true },
+  });
+
+  if (!membership) {
+    return { errorResponse: jsonError("Forbidden: you are not a member of this group", 403) };
+  }
+
+  return { group, membership };
+}
+
+/** Generates a human-friendly uppercase alphanumeric invite code (default 8 chars). */
+export function generateInviteCode(length = 8): string {
+  const bytes = crypto.randomBytes(length);
+  let code = "";
+  for (let i = 0; i < length; i++) {
+    code += INVITE_ALPHABET[bytes[i] % INVITE_ALPHABET.length];
+  }
+  return code;
+}
