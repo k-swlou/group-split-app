@@ -12,7 +12,8 @@
     "db:migrate": "prisma migrate dev",
     "db:generate": "prisma generate",
     "db:studio": "prisma studio",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "db:reset-demo": "node --env-file=.env prisma/seed.mjs --reset"
   },
   "prisma": {
     "seed": "node prisma/seed.mjs"
