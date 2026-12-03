@@ -174,3 +174,21 @@ export function formatSatangToBaht(satang: number): string {
   const rem = abs % 100;
   return `${sign}${baht.toLocaleString("en-US")}.${rem.toString().padStart(2, "0")}`;
 }
+
+/**
+ * Parses a decimal THB string (e.g. "125.50" or "100") into integer satang
+ * using string arithmetic to avoid floating-point drift. Returns null if invalid.
+ */
+export function parseBahtToSatang(input: string): number | null {
+  const trimmed = input.trim().replace(/,/g, "");
+  if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) {
+    return null;
+  }
+  const [bahtPart, satangPart = ""] = trimmed.split(".");
+  const satangPadded = satangPart.padEnd(2, "0");
+  const total = Number(bahtPart) * 100 + Number(satangPadded);
+  if (!Number.isSafeInteger(total)) {
+    return null;
+  }
+  return total;
+}

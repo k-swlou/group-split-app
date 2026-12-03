@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   calculateNetBalances,
   formatSatangToBaht,
+  parseBahtToSatang,
   simplifyDebts,
   splitEqual,
   splitExact,
@@ -113,5 +114,21 @@ describe("formatSatangToBaht", () => {
     expect(formatSatangToBaht(125050)).toBe("1,250.50");
     expect(formatSatangToBaht(5)).toBe("0.05");
     expect(formatSatangToBaht(-3334)).toBe("-33.34");
+  });
+});
+
+describe("parseBahtToSatang", () => {
+  it("parses valid THB strings without floating-point error", () => {
+    expect(parseBahtToSatang("19.99")).toBe(1999);
+    expect(parseBahtToSatang("1,250.5")).toBe(125050);
+    expect(parseBahtToSatang("100")).toBe(10000);
+    expect(parseBahtToSatang("0")).toBe(0);
+  });
+
+  it("rejects invalid decimals or negative values", () => {
+    expect(parseBahtToSatang("-50")).toBeNull();
+    expect(parseBahtToSatang("12.345")).toBeNull();
+    expect(parseBahtToSatang("abc")).toBeNull();
+    expect(parseBahtToSatang("")).toBeNull();
   });
 });
