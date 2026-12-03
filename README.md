@@ -49,12 +49,50 @@ erDiagram
     groups ||--o{ group_members : "has"
     users ||--o{ expenses : "pays"
     groups ||--o{ expenses : "contains"
-    expenses ||--|{ expense_splits : "splits into"
+    expenses ||--|{ expense_splits : "splits"
     users ||--o{ expense_splits : "owes"
     groups ||--o{ settlements : "records"
     users ||--o{ settlements : "from"
     users ||--o{ settlements : "to"
+
+    users {
+        uuid id PK
+        string name
+        string email UK
+    }
+    groups {
+        uuid id PK
+        string name
+        string invite_code UK
+    }
+    group_members {
+        uuid group_id PK,FK
+        uuid user_id PK,FK
+        enum role
+    }
+    expenses {
+        uuid id PK
+        uuid group_id FK
+        uuid paid_by FK
+        int amount_satang
+        enum split_type
+    }
+    expense_splits {
+        uuid id PK
+        uuid expense_id FK
+        uuid user_id FK
+        int owed_satang
+    }
+    settlements {
+        uuid id PK
+        uuid group_id FK
+        uuid from_user_id FK
+        uuid to_user_id FK
+        int amount_satang
+    }
 ```
+
+> `PK` = Primary Key · `FK` = Foreign Key · `UK` = Unique Key · `PK,FK` = Composite Primary Key referencing another table
 
 ---
 
