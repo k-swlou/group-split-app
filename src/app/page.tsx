@@ -13,17 +13,16 @@ export default function HomePage() {
             SplitApp
           </div>
           <span className="inline-block rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
-            Next.js · Prisma · Neon Postgres
+            Simple Group Bill Splitting
           </span>
         </div>
 
         <h1 className="mt-6 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-          Group Expense Splitting &amp; Debt Settlement
+          Split group expenses, settle up in fewer transfers.
         </h1>
         <p className="mt-3 max-w-2xl text-base text-slate-600">
-          Track shared trip or apartment expenses in exact integer satang, record
-          atomic splits with PostgreSQL transactions, and minimize payback
-          transfers automatically.
+          Keep track of shared bills for trips, dinners, and roommates—and see
+          who owes whom at a glance.
         </p>
 
         <div className="mt-7 flex flex-wrap items-center gap-3">
@@ -45,29 +44,29 @@ export default function HomePage() {
         <div className="mt-9 grid gap-4 border-t border-slate-100 pt-8 sm:grid-cols-3">
           <div className="rounded-xl bg-slate-50 p-4">
             <h2 className="text-sm font-semibold text-slate-800">
-              Exact Satang Precision
+              Flexible Bill Splitting
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-slate-600">
-              Stores amounts as integers in satang with deterministic remainder
-              distribution—zero floating-point drift.
+              Split bills equally among selected friends or enter exact amounts
+              for each person.
             </p>
           </div>
           <div className="rounded-xl bg-slate-50 p-4">
             <h2 className="text-sm font-semibold text-slate-800">
-              Debt Simplification
+              Fewer Payback Transfers
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-slate-600">
-              Computes net balances per member and matches largest creditors with
-              debtors to cut transfer counts.
+              Automatically combines overlapping IOUs so everyone settles up in
+              the fewest payments.
             </p>
           </div>
           <div className="rounded-xl bg-slate-50 p-4">
             <h2 className="text-sm font-semibold text-slate-800">
-              ACID Transactions
+              Clear Payment History
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-slate-600">
-              Persists expenses, splits, and settlements atomically in Neon
-              PostgreSQL with role-based access checks.
+              Invite friends with a simple group code and record partial or full
+              settlements anytime.
             </p>
           </div>
         </div>
