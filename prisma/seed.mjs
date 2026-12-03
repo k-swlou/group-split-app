@@ -2,6 +2,7 @@ import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
+const shouldReset = process.argv.includes("--reset");
 
 async function main() {
   const demoPasswordHash = await bcrypt.hash("DemoPass123!", 10);
@@ -36,9 +37,16 @@ async function main() {
     },
   });
 
-  const existingGroup = await prisma.group.findUnique({
+  let existingGroup = await prisma.group.findUnique({
     where: { inviteCode: "KHAOYAI1" },
   });
+
+  if (existingGroup && shouldReset) {
+    await prisma.group.delete({
+      where: { id: existingGroup.id },
+    });
+    existingGroup = null;
+  }
 
   if (!existingGroup) {
     await prisma.$transaction(async (tx) => {
