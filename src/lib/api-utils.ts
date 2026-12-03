@@ -87,6 +87,21 @@ export async function requireGroupMember(groupId: string, userId: string) {
   return { group, membership };
 }
 
+/** Authenticates the request and verifies membership in the target group. */
+export async function requireGroupAccess(request: Request, groupId: string) {
+  const auth = await requireAuth(request);
+  if (auth.errorResponse) return { errorResponse: auth.errorResponse };
+
+  const memberCheck = await requireGroupMember(groupId, auth.user.id);
+  if (memberCheck.errorResponse) return { errorResponse: memberCheck.errorResponse };
+
+  return {
+    user: auth.user,
+    group: memberCheck.group,
+    membership: memberCheck.membership,
+  };
+}
+
 /** Generates a human-friendly uppercase alphanumeric invite code (default 8 chars). */
 export function generateInviteCode(length = 8): string {
   const bytes = crypto.randomBytes(length);
