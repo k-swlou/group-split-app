@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { jsonError, parseJsonBody, requireAuth } from "@/lib/api-utils";
+import { isPrismaUniqueViolation, jsonError, parseJsonBody, requireAuth } from "@/lib/api-utils";
 import { prisma } from "@/lib/prisma";
 import { joinGroupSchema } from "@/lib/validation";
 
@@ -33,13 +33,20 @@ export async function POST(request: Request) {
     return jsonError("You are already a member of this group", 409);
   }
 
-  await prisma.groupMember.create({
-    data: {
-      groupId: group.id,
-      userId: auth.user.id,
-      role: "MEMBER",
-    },
-  });
+  try {
+    await prisma.groupMember.create({
+      data: {
+        groupId: group.id,
+        userId: auth.user.id,
+        role: "MEMBER",
+      },
+    });
+  } catch (error) {
+    if (isPrismaUniqueViolation(error)) {
+      return jsonError("You are already a member of this group", 409);
+    }
+    throw error;
+  }
 
   return NextResponse.json({ group });
 }

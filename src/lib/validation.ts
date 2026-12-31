@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_AMOUNT_SATANG } from "./settlement";
 
 export const uuidSchema = z.string().uuid("Invalid ID format");
 
@@ -46,7 +47,7 @@ export const createExpenseSchema = z
       .number()
       .int("Amount must be an integer (satang)")
       .positive("Amount must be greater than 0")
-      .max(1_000_000_000, "Amount exceeds maximum allowed"),
+      .max(MAX_AMOUNT_SATANG, "Amount exceeds maximum allowed"),
     splitType: z.enum(["EQUAL", "EXACT"]),
     splits: z.array(expenseSplitItemSchema).min(1, "At least one participant is required"),
   })
@@ -92,7 +93,7 @@ export const createSettlementSchema = z
       .number()
       .int("Amount must be an integer (satang)")
       .positive("Amount must be greater than 0")
-      .max(1_000_000_000, "Amount exceeds maximum allowed"),
+      .max(MAX_AMOUNT_SATANG, "Amount exceeds maximum allowed"),
   })
   .refine((data) => data.fromUserId !== data.toUserId, {
     message: "Sender and receiver must be different users",

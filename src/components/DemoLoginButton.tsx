@@ -29,9 +29,13 @@ export function DemoLoginButton({
         },
       });
 
-      const { groups } = await apiFetch<{ groups: { id: string }[] }>("/api/groups");
-      if (groups.length > 0) {
-        router.push(`/groups/${groups[0].id}`);
+      const { groups } = await apiFetch<{
+        groups: { id: string; inviteCode: string }[];
+      }>("/api/groups");
+      const targetGroup =
+        groups.find((g) => g.inviteCode === "KHAOYAI1") ?? groups[0];
+      if (targetGroup) {
+        router.push(`/groups/${targetGroup.id}`);
       } else {
         router.push("/dashboard");
       }

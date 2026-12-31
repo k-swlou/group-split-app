@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import type { ZodType } from "zod";
 import { getSessionUser, type SessionUser } from "./auth";
@@ -6,6 +7,13 @@ import { prisma } from "./prisma";
 import { uuidSchema } from "./validation";
 
 const INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+/** Returns true when an error is a Prisma unique constraint violation (P2002). */
+export function isPrismaUniqueViolation(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002"
+  );
+}
 
 /** Creates a consistent JSON error response. */
 export function jsonError(message: string, status: number): NextResponse {
@@ -41,13 +49,30 @@ export async function parseJsonBody<T>(
   return { data: parsed.data };
 }
 
-/** Requires an authenticated session user, returning 401 otherwise. */
+/**
+ * Verifies the JWT session AND confirms the user still exists in PostgreSQL.
+ * Prevents stale cookies from causing downstream foreign-key errors if a user was removed.
+ */
+export async function getVerifiedSessionUser(
+  request?: Request
+): Promise<SessionUser | null> {
+  const sessionUser = await getSessionUser(request);
+  if (!sessionUser) return null;
+
+  const dbUser = await prisma.user.findUnique({
+    where: { id: sessionUser.id },
+    select: { id: true, email: true, name: true },
+  });
+  return dbUser;
+}
+
+/** Requires an authenticated, existing database user, returning 401 otherwise. */
 export async function requireAuth(
   request?: Request
 ): Promise<
   { user: SessionUser; errorResponse?: never } | { user?: never; errorResponse: NextResponse }
 > {
-  const user = await getSessionUser(request);
+  const user = await getVerifiedSessionUser(request);
   if (!user) {
     return { errorResponse: jsonError("Unauthorized", 401) };
   }

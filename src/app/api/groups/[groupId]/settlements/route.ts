@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { jsonError, parseJsonBody, requireGroupAccess } from "@/lib/api-utils";
 import { prisma } from "@/lib/prisma";
+import {
+  calculateNetBalances,
+  validateSettlementAgainstBalances,
+} from "@/lib/settlement";
 import { createSettlementSchema } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
@@ -70,15 +74,53 @@ export async function POST(
     return jsonError("Both sender and receiver must be members of this group", 400);
   }
 
-  const settlement = await prisma.settlement.create({
-    data: {
-      groupId,
+  const result = await prisma.$transaction(async (tx) => {
+    // Serialize concurrent settlements within the same group to prevent double-settling.
+    await tx.$executeRaw`SELECT id FROM "groups" WHERE id = ${groupId}::uuid FOR UPDATE`;
+
+    const [expenses, settlements] = await Promise.all([
+      tx.expense.findMany({
+        where: { groupId },
+        select: {
+          paidById: true,
+          amountSatang: true,
+          splits: { select: { userId: true, owedSatang: true } },
+        },
+      }),
+      tx.settlement.findMany({
+        where: { groupId },
+        select: { fromUserId: true, toUserId: true, amountSatang: true },
+      }),
+    ]);
+
+    const balances = calculateNetBalances(expenses, settlements);
+    const conflictReason = validateSettlementAgainstBalances(
+      balances,
       fromUserId,
       toUserId,
-      amountSatang,
-    },
-    select: settlementSelect,
+      amountSatang
+    );
+
+    if (conflictReason) {
+      return { conflictReason } as const;
+    }
+
+    const settlement = await tx.settlement.create({
+      data: {
+        groupId,
+        fromUserId,
+        toUserId,
+        amountSatang,
+      },
+      select: settlementSelect,
+    });
+
+    return { settlement } as const;
   });
 
-  return NextResponse.json({ settlement }, { status: 201 });
+  if ("conflictReason" in result && result.conflictReason) {
+    return jsonError(result.conflictReason, 409);
+  }
+
+  return NextResponse.json({ settlement: result.settlement }, { status: 201 });
 }

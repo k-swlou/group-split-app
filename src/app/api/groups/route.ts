@@ -1,7 +1,7 @@
-import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import {
   generateInviteCode,
+  isPrismaUniqueViolation,
   jsonError,
   parseJsonBody,
   requireAuth,
@@ -90,10 +90,7 @@ export async function POST(request: Request) {
 
       return NextResponse.json({ group }, { status: 201 });
     } catch (error) {
-      const isUniqueConflict =
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === "P2002";
-      if (!isUniqueConflict) {
+      if (!isPrismaUniqueViolation(error)) {
         throw error;
       }
     }
