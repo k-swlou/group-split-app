@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
   calculateNetBalances,
+  formatDateBangkok,
   formatSatangToBaht,
+  formatThbFromSatang,
   parseBahtToSatang,
   simplifyDebts,
   splitEqual,
   splitExact,
+  validateSettlementAgainstBalances,
 } from "./settlement";
 
 describe("splitEqual", () => {
@@ -130,5 +133,43 @@ describe("parseBahtToSatang", () => {
     expect(parseBahtToSatang("12.345")).toBeNull();
     expect(parseBahtToSatang("abc")).toBeNull();
     expect(parseBahtToSatang("")).toBeNull();
+  });
+});
+
+describe("formatThbFromSatang & formatDateBangkok", () => {
+  it("places sign before currency symbol", () => {
+    expect(formatThbFromSatang(-95000)).toBe("-฿950.00");
+    expect(formatThbFromSatang(145000, { showPlus: true })).toBe("+฿1,450.00");
+    expect(formatThbFromSatang(145000)).toBe("฿1,450.00");
+    expect(formatThbFromSatang(0, { showPlus: true })).toBe("฿0.00");
+  });
+
+  it("formats UTC timestamps consistently in Asia/Bangkok timezone", () => {
+    // 18:30 UTC on Dec 1 = 01:30 ICT (UTC+7) on Dec 2
+    expect(formatDateBangkok("2026-12-01T18:30:00.000Z")).toBe("02/12/2026");
+  });
+});
+
+describe("validateSettlementAgainstBalances", () => {
+  it("accepts valid full or partial settlements and rejects overpayment or flipped roles", () => {
+    const balances = { A: 50000, B: -30000, C: -20000 };
+
+    expect(validateSettlementAgainstBalances(balances, "B", "A", 30000)).toBeNull();
+    expect(validateSettlementAgainstBalances(balances, "B", "A", 10000)).toBeNull();
+
+    // Overpayment beyond B's debt
+    expect(validateSettlementAgainstBalances(balances, "B", "A", 30001)).toContain(
+      "exceeds outstanding balance"
+    );
+
+    // Creditor trying to pay debtor
+    expect(validateSettlementAgainstBalances(balances, "A", "B", 1000)).toContain(
+      "No outstanding debt"
+    );
+
+    // Debtor trying to pay another debtor
+    expect(validateSettlementAgainstBalances(balances, "B", "C", 1000)).toContain(
+      "No outstanding debt"
+    );
   });
 });

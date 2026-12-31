@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { apiFetch } from "@/lib/client-api";
-import { formatSatangToBaht } from "@/lib/settlement";
+import { formatDateBangkok, formatThbFromSatang } from "@/lib/settlement";
 import { AddExpenseModal, type GroupMemberInfo } from "./AddExpenseModal";
 import { SettleUpModal, type SimplifiedTransferItem } from "./SettleUpModal";
 
@@ -63,6 +63,7 @@ export function GroupDetailClient({
   initialTransfers,
   initialSettlements,
 }: GroupDetailClientProps) {
+  const [members, setMembers] = useState<GroupMemberInfo[]>(group.members);
   const [expenses, setExpenses] = useState<ExpenseItem[]>(initialExpenses);
   const [netBalances, setNetBalances] = useState<NetBalanceItem[]>(initialNetBalances);
   const [transfers, setTransfers] = useState<SimplifiedTransferItem[]>(initialTransfers);
@@ -77,7 +78,8 @@ export function GroupDetailClient({
   const [error, setError] = useState<string | null>(null);
 
   async function refreshAll() {
-    const [expRes, balRes, setRes] = await Promise.all([
+    const [groupRes, expRes, balRes, setRes] = await Promise.all([
+      apiFetch<{ group: { members: GroupMemberInfo[] } }>(`/api/groups/${group.id}`),
       apiFetch<{ expenses: ExpenseItem[] }>(`/api/groups/${group.id}/expenses`),
       apiFetch<{
         netBalances: NetBalanceItem[];
@@ -86,6 +88,7 @@ export function GroupDetailClient({
       apiFetch<{ settlements: SettlementItem[] }>(`/api/groups/${group.id}/settlements`),
     ]);
 
+    setMembers(groupRes.group.members);
     setExpenses(expRes.expenses);
     setNetBalances(balRes.netBalances);
     setTransfers(balRes.simplifiedTransfers);
@@ -102,7 +105,10 @@ export function GroupDetailClient({
     }
   }
 
-  async function handleDeleteExpense(expenseId: string) {
+  async function handleDeleteExpense(expenseId: string, title: string) {
+    if (!window.confirm(`Delete expense "${title}"? This will recalculate group balances.`)) {
+      return;
+    }
     setError(null);
     setDeletingId(expenseId);
     try {
@@ -139,13 +145,13 @@ export function GroupDetailClient({
                 {group.name}
               </h1>
               <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-                {group.members.length} members
+                {members.length} members
               </span>
             </div>
             <p className="mt-1 text-sm text-slate-600">
               Total group spending:{" "}
               <span className="font-semibold text-slate-900">
-                ฿{formatSatangToBaht(totalSpentSatang)}
+                {formatThbFromSatang(totalSpentSatang)}
               </span>
             </p>
           </div>
@@ -168,7 +174,7 @@ export function GroupDetailClient({
         </div>
 
         <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
-          {group.members.map((m) => (
+          {members.map((m) => (
             <span
               key={m.id}
               className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700"
@@ -240,18 +246,18 @@ export function GroupDetailClient({
                           <span className="font-medium text-slate-700">
                             {exp.paidBy.name}
                           </span>{" "}
-                          · {new Date(exp.createdAt).toLocaleDateString("en-GB")}
+                          · {formatDateBangkok(exp.createdAt)}
                         </p>
                       </div>
 
                       <div className="text-right">
                         <p className="text-base font-bold text-slate-900">
-                          ฿{formatSatangToBaht(exp.amountSatang)}
+                          {formatThbFromSatang(exp.amountSatang)}
                         </p>
                         {canDelete && (
                           <button
                             type="button"
-                            onClick={() => handleDeleteExpense(exp.id)}
+                            onClick={() => handleDeleteExpense(exp.id, exp.title)}
                             disabled={deletingId === exp.id}
                             className="mt-1 text-xs font-medium text-rose-600 hover:text-rose-700 disabled:opacity-50"
                           >
@@ -269,7 +275,7 @@ export function GroupDetailClient({
                         >
                           {s.user.name}:{" "}
                           <span className="font-medium text-slate-800">
-                            ฿{formatSatangToBaht(s.owedSatang)}
+                            {formatThbFromSatang(s.owedSatang)}
                           </span>
                         </span>
                       ))}
@@ -319,7 +325,7 @@ export function GroupDetailClient({
                           </span>
                         </p>
                         <p className="mt-0.5 text-sm font-bold text-emerald-700">
-                          ฿{formatSatangToBaht(t.amountSatang)}
+                          {formatThbFromSatang(t.amountSatang)}
                         </p>
                       </div>
 
@@ -360,7 +366,7 @@ export function GroupDetailClient({
                           : "text-slate-500"
                     }`}
                   >
-                    {b.netSatang > 0 ? "+" : ""}฿{formatSatangToBaht(b.netSatang)}
+                    {formatThbFromSatang(b.netSatang, { showPlus: true })}
                   </span>
                 </div>
               ))}
@@ -392,11 +398,11 @@ export function GroupDetailClient({
                         </span>
                       </p>
                       <p className="mt-0.5 text-[11px] text-slate-400">
-                        {new Date(s.settledAt).toLocaleDateString("en-GB")}
+                        {formatDateBangkok(s.settledAt)}
                       </p>
                     </div>
                     <span className="font-semibold text-emerald-700">
-                      ฿{formatSatangToBaht(s.amountSatang)}
+                      {formatThbFromSatang(s.amountSatang)}
                     </span>
                   </div>
                 ))}
@@ -410,7 +416,7 @@ export function GroupDetailClient({
         <AddExpenseModal
           groupId={group.id}
           currentUserId={currentUserId}
-          members={group.members}
+          members={members}
           onClose={() => setShowAddModal(false)}
           onCreated={refreshAll}
         />

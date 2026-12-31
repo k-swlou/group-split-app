@@ -2,8 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { GroupDetailClient } from "@/components/GroupDetailClient";
 import { Navbar } from "@/components/Navbar";
-import { requireGroupMember } from "@/lib/api-utils";
-import { getSessionUser } from "@/lib/auth";
+import { getVerifiedSessionUser, requireGroupMember } from "@/lib/api-utils";
 import { prisma } from "@/lib/prisma";
 import { calculateNetBalances, simplifyDebts } from "@/lib/settlement";
 
@@ -12,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function GroupDetailPage(context: {
   params: Promise<{ groupId: string }>;
 }) {
-  const user = await getSessionUser();
+  const user = await getVerifiedSessionUser();
   if (!user) {
     redirect("/login");
   }

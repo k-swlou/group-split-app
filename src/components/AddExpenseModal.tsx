@@ -2,7 +2,13 @@
 
 import { FormEvent, useMemo, useState } from "react";
 import { apiFetch } from "@/lib/client-api";
-import { formatSatangToBaht, parseBahtToSatang } from "@/lib/settlement";
+import {
+  formatSatangToBaht,
+  formatThbFromSatang,
+  MAX_AMOUNT_SATANG,
+  parseBahtToSatang,
+} from "@/lib/settlement";
+import { Modal } from "./Modal";
 
 export interface GroupMemberInfo {
   id: string;
@@ -75,6 +81,10 @@ export function AddExpenseModal({
       setError("Please enter a valid positive amount in THB (up to 2 decimal places).");
       return;
     }
+    if (totalSatang > MAX_AMOUNT_SATANG) {
+      setError(`Amount cannot exceed ${formatThbFromSatang(MAX_AMOUNT_SATANG)}.`);
+      return;
+    }
 
     let splits: { userId: string; owedSatang?: number }[];
 
@@ -128,20 +138,8 @@ export function AddExpenseModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-      <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-slate-900">Add Expense</h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100 hover:text-slate-700"
-          >
-            Close
-          </button>
-        </div>
-
-        {error && (
+    <Modal title="Add Expense" onClose={onClose} maxWidthClass="max-w-lg">
+      {error && (
           <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-700">
             {error}
           </div>
@@ -325,7 +323,6 @@ export function AddExpenseModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Modal>
   );
 }

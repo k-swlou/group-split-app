@@ -1,3 +1,5 @@
+export const MAX_AMOUNT_SATANG = 1_000_000_000;
+
 export interface SplitShare {
   userId: string;
   owedSatang: number;
@@ -166,6 +168,36 @@ export function simplifyDebts(netBalances: Record<string, number>): TransferInst
   return transfers;
 }
 
+/**
+ * Validates a proposed settlement against current group net balances.
+ * Returns null if valid, or an error reason if there is no debt or it overpays.
+ */
+export function validateSettlementAgainstBalances(
+  netBalances: Record<string, number>,
+  fromUserId: string,
+  toUserId: string,
+  amountSatang: number
+): string | null {
+  assertPositiveInt(amountSatang, "amountSatang");
+  if (fromUserId === toUserId) {
+    return "Sender and receiver must be different users";
+  }
+
+  const fromNet = netBalances[fromUserId] ?? 0;
+  const toNet = netBalances[toUserId] ?? 0;
+
+  if (fromNet >= 0 || toNet <= 0) {
+    return "No outstanding debt exists from this sender to this receiver";
+  }
+
+  const maxAllowed = Math.min(-fromNet, toNet);
+  if (amountSatang > maxAllowed) {
+    return `Settlement amount exceeds outstanding balance (max ฿${formatSatangToBaht(maxAllowed)})`;
+  }
+
+  return null;
+}
+
 /** Formats an integer satang amount into a human-readable THB string (e.g. "100.50"). */
 export function formatSatangToBaht(satang: number): string {
   const sign = satang < 0 ? "-" : "";
@@ -173,6 +205,30 @@ export function formatSatangToBaht(satang: number): string {
   const baht = Math.floor(abs / 100);
   const rem = abs % 100;
   return `${sign}${baht.toLocaleString("en-US")}.${rem.toString().padStart(2, "0")}`;
+}
+
+/**
+ * Formats satang with the currency symbol placed after any sign (e.g. "-฿950.00", "+฿1,450.00").
+ */
+export function formatThbFromSatang(
+  satang: number,
+  options: { showPlus?: boolean } = {}
+): string {
+  const formattedAbs = formatSatangToBaht(Math.abs(satang));
+  if (satang < 0) return `-฿${formattedAbs}`;
+  if (satang > 0 && options.showPlus) return `+฿${formattedAbs}`;
+  return `฿${formattedAbs}`;
+}
+
+/** Formats a date consistently in Asia/Bangkok timezone to avoid SSR hydration mismatches. */
+export function formatDateBangkok(value: string | Date): string {
+  const date = typeof value === "string" ? new Date(value) : value;
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "Asia/Bangkok",
+  }).format(date);
 }
 
 /**

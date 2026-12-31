@@ -1,13 +1,13 @@
 import { redirect } from "next/navigation";
 import { DashboardClient } from "@/components/DashboardClient";
 import { Navbar } from "@/components/Navbar";
-import { getSessionUser } from "@/lib/auth";
+import { getVerifiedSessionUser } from "@/lib/api-utils";
 import { prisma } from "@/lib/prisma";
 
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
-  const user = await getSessionUser();
+  const user = await getVerifiedSessionUser();
   if (!user) {
     redirect("/login");
   }
