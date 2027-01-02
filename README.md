@@ -24,7 +24,7 @@ A full-stack group expense splitting and debt settlement web application built w
 - **Debt Simplification Algorithm:** Computes each member's net balance across all expenses and partial/full settlements, then applies a greedy largest-creditor / largest-debtor matching algorithm (`simplifyDebts`) to minimize total payback transfers.
 - **ACID Transactions & Relational Integrity:** Persists expenses and per-member splits atomically inside `prisma.$transaction`, backed by PostgreSQL foreign keys, unique composite indexes, and `CASCADE` / `RESTRICT` deletion rules.
 - **Authentication & Role-Based Guards:** Uses `bcryptjs` password hashing and `jose` HS256 JWTs stored in `HttpOnly` cookies (`splitapp_session`), with group membership checks (`401` / `403`) and payer/owner deletion permissions on every endpoint.
-- **Automated CI & Production Deployment:** GitHub Actions runs `npm ci`, `npx prisma generate`, `npx tsc --noEmit`, and `npm test` (21 unit tests in Vitest) on every push and pull request to `main`, auto-deploying to Vercel.
+- **Automated CI & Production Deployment:** GitHub Actions runs `npm ci`, `npx prisma generate`, `npx tsc --noEmit`, and `npm test` (24 unit tests in Vitest) on every push and pull request to `main`, auto-deploying to Vercel.
 
 ---
 
@@ -36,7 +36,7 @@ A full-stack group expense splitting and debt settlement web application built w
 | **Backend** | Next.js Route Handlers (REST API), Zod Validation |
 | **Database & ORM** | Neon PostgreSQL (Pooled + Direct), Prisma 6 |
 | **Auth** | `bcryptjs` + `jose` (HS256 JWT in `HttpOnly` Cookie) |
-| **Testing & CI** | Vitest (21 unit tests), GitHub Actions |
+| **Testing & CI** | Vitest (24 unit tests), GitHub Actions |
 | **Deployment** | Vercel + Neon Serverless Postgres |
 
 ---
